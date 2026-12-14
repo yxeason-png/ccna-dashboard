@@ -442,12 +442,19 @@ export function genHostsQ(): SubnetQuestionData {
   const total = Math.pow(2, 32 - cidr);
   const correctAns = cidr === 31 ? 2 : total - 2;
 
-  const opts = new Set([correctAns, total, total - 2, cidr === 30 ? 2 : Math.pow(2, 32 - cidr - 1) - 2]);
+  const opts = new Set<number>([correctAns, total]);
+  const halfUsable = Math.pow(2, 32 - cidr - 1) - 2;
+  const doubleUsable = Math.pow(2, 32 - cidr + 1) - 2;
+
+  if (halfUsable > 0) opts.add(halfUsable);
+  if (opts.size < 4 && doubleUsable > 0) opts.add(doubleUsable);
+  if (opts.size < 4 && total - 1 > 0) opts.add(total - 1);
+
   while (opts.size < 4) {
     const fake = correctAns + (rnd(11) - 5);
     if (fake > 0) opts.add(fake);
   }
-  const arr = [...opts].sort((a, b) => a - b);
+  const arr = shuffleArray([...opts].slice(0, 4));
 
   return {
     q: `子網路 /${cidr} (遮罩 ${fmtOfMask(cidr)}) 最多可提供多少台可用主機 (Usable Hosts)？`,
@@ -494,7 +501,7 @@ export function genMaskQ(): SubnetQuestionData {
     cidrs.add(16 + rnd(12));
   }
 
-  const opts = [...cidrs].sort((a, b) => a - b).map(fmtOfMask);
+  const opts = shuffleArray([...cidrs]).map(fmtOfMask);
   const hbits = 32 - ci;
   const usableHosts = Math.pow(2, hbits) - 2;
 
@@ -562,13 +569,19 @@ export function genSummaryQ(): SubnetQuestionData {
   ];
 
   const correctSummary = `${baseA}.${baseB}.${startC}.0/22`;
-  const distractors = [
+  const altStartC = startC === 0 ? 4 : startC - 4;
+  const distractorPool = [
     `${baseA}.${baseB}.${startC}.0/21`,
-    `${baseA}.${baseB}.${Math.max(0, startC - 4)}.0/22`,
+    `${baseA}.${baseB}.${startC}.0/23`,
+    `${baseA}.${baseB}.${altStartC}.0/22`,
     `${baseA}.${baseB}.0.0/16`
   ];
 
-  const opts = [...new Set([correctSummary, ...distractors])].sort();
+  const optSet = new Set<string>([correctSummary]);
+  for (const d of shuffleArray(distractorPool)) {
+    if (optSet.size < 4) optSet.add(d);
+  }
+  const opts = shuffleArray([...optSet]);
 
   return {
     q: `路由器欲對以下 4 個連續網段進行路由彙總 (Route Summarization)：${subnets.join('、')}。最佳的彙總路由 (Summary Route) 是？`,

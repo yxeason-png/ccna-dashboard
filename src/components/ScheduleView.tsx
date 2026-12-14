@@ -180,7 +180,62 @@ export const ScheduleView: React.FC = () => {
 
   return (
     <div className="space-y-6">
-      {/* Page Header & Exam Countdown */}
+      {/* 1. 隨機概念抽問 (Topmost) */}
+      {currentConcept && (
+        <div className="rounded-lg border border-slate-800 bg-slate-900 p-5 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2 text-xs">
+              <span className="font-semibold text-amber-400">隨機概念抽問</span>
+              <span className="text-slate-600">·</span>
+              <span className="text-sky-400 font-medium">{currentConcept.moduleName}</span>
+            </div>
+
+            <button
+              onClick={handleNextConcept}
+              className="flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium bg-slate-950 border border-slate-800 text-slate-300 hover:text-sky-400 hover:border-slate-700 transition-colors cursor-pointer"
+            >
+              <RotateCcw className="h-3 w-3" />
+              <span>換一題</span>
+            </button>
+          </div>
+
+          <div className="text-sm sm:text-base font-semibold text-slate-100 leading-relaxed">
+            {currentConcept.question}
+          </div>
+
+          {!showConceptAnswer ? (
+            <div>
+              <button
+                onClick={() => setShowConceptAnswer(true)}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium bg-slate-950 border border-dashed border-slate-700 text-sky-400 hover:border-sky-500 transition-colors cursor-pointer"
+              >
+                <HelpCircle className="h-3.5 w-3.5" />
+                <span>揭曉概念解答</span>
+              </button>
+            </div>
+          ) : (
+            <div className="rounded-md bg-slate-950 border border-emerald-500/30 p-3.5 text-xs leading-relaxed space-y-1.5">
+              <div className="flex items-center justify-between">
+                <span className="font-semibold text-emerald-400 flex items-center gap-1">
+                  <CheckCircle2 className="h-3.5 w-3.5" /> 重點解析
+                </span>
+                <button
+                  onClick={() => setShowConceptAnswer(false)}
+                  className="text-[11px] text-slate-400 hover:text-slate-200 cursor-pointer"
+                >
+                  收合
+                </button>
+              </div>
+              <div
+                className="text-slate-300"
+                dangerouslySetInnerHTML={{ __html: currentConcept.answer }}
+              />
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* 2. 30 天考前衝刺排程 Header & Exam Countdown */}
       <div className="pb-5 border-b border-slate-800 flex flex-col lg:flex-row lg:items-end justify-between gap-4">
         <div>
           <div className="flex flex-wrap items-center gap-2.5">
@@ -247,136 +302,76 @@ export const ScheduleView: React.FC = () => {
         </div>
       </div>
 
-      {/* Top Two-Column Workbench: Progress + Random Concept Check */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-        {/* Progress Panel */}
-        <div className="lg:col-span-5 rounded-lg border border-slate-800 bg-slate-900 p-5 flex flex-col justify-between gap-4">
-          <div className="flex items-start justify-between gap-2">
-            <div>
-              <div className="text-xs font-medium text-slate-400">總體完成進度</div>
-              <div className="mt-1 flex items-baseline gap-2">
-                <span className="font-mono text-2xl font-bold text-slate-100 tabular-nums">
-                  {progressPct}%
-                </span>
-                <span className="font-mono text-xs text-slate-400 tabular-nums">
-                  ({completedCount} / {SCHEDULE_DATA.length} 天)
-                </span>
-              </div>
+      {/* 3. 總體完成進度 */}
+      <div className="rounded-lg border border-slate-800 bg-slate-900 p-5 space-y-4">
+        <div className="flex items-start justify-between gap-2">
+          <div>
+            <div className="text-xs font-medium text-slate-400">總體完成進度</div>
+            <div className="mt-1 flex items-baseline gap-2">
+              <span className="font-mono text-2xl font-bold text-slate-100 tabular-nums">
+                {progressPct}%
+              </span>
+              <span className="font-mono text-xs text-slate-400 tabular-nums">
+                ({completedCount} / {SCHEDULE_DATA.length} 天)
+              </span>
             </div>
+          </div>
 
-            {!confirmReset ? (
+          {!confirmReset ? (
+            <button
+              onClick={() => setConfirmReset(true)}
+              disabled={completedCount === 0}
+              className={`flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-medium border transition-colors ${
+                completedCount === 0
+                  ? 'border-slate-800 text-slate-600 cursor-not-allowed'
+                  : 'border-slate-800 bg-slate-950 text-slate-400 hover:text-rose-400 hover:border-rose-500/40 cursor-pointer'
+              }`}
+            >
+              <RotateCcw className="h-3 w-3" />
+              <span>重設進度</span>
+            </button>
+          ) : (
+            <div className="flex items-center gap-1.5">
               <button
-                onClick={() => setConfirmReset(true)}
-                disabled={completedCount === 0}
-                className={`flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-medium border transition-colors ${
-                  completedCount === 0
-                    ? 'border-slate-800 text-slate-600 cursor-not-allowed'
-                    : 'border-slate-800 bg-slate-950 text-slate-400 hover:text-rose-400 hover:border-rose-500/40 cursor-pointer'
-                }`}
+                onClick={handleConfirmReset}
+                className="px-2.5 py-1 rounded-md text-xs font-medium bg-rose-600 text-white hover:bg-rose-500 cursor-pointer"
               >
-                <RotateCcw className="h-3 w-3" />
-                <span>重設</span>
+                確認清空
               </button>
-            ) : (
-              <div className="flex items-center gap-1.5">
-                <button
-                  onClick={handleConfirmReset}
-                  className="px-2.5 py-1 rounded-md text-xs font-medium bg-rose-600 text-white hover:bg-rose-500 cursor-pointer"
-                >
-                  確認清空
-                </button>
-                <button
-                  onClick={() => setConfirmReset(false)}
-                  className="px-2 py-1 rounded-md text-xs border border-slate-800 text-slate-400 hover:text-slate-200 cursor-pointer"
-                >
-                  取消
-                </button>
-              </div>
-            )}
-          </div>
-
-          <div className="space-y-2">
-            <div className="h-2 w-full rounded-full bg-slate-950 border border-slate-800 overflow-hidden">
-              <div
-                className="h-full bg-sky-500 transition-all duration-300"
-                style={{ width: `${progressPct}%` }}
-              />
+              <button
+                onClick={() => setConfirmReset(false)}
+                className="px-2 py-1 rounded-md text-xs border border-slate-800 text-slate-400 hover:text-slate-200 cursor-pointer"
+              >
+                取消
+              </button>
             </div>
-            <div className="grid grid-cols-4 gap-2 pt-1 text-[11px] text-slate-400">
-              {STAGES.map(stage => {
-                const days = SCHEDULE_DATA.filter(
-                  d => d.day >= stage.startDay && d.day <= stage.endDay
-                );
-                const done = days.filter(d => !!checkedDays[d.day]).length;
-                return (
-                  <div key={stage.name} className="truncate">
-                    <span className="text-slate-300">{stage.name}</span>
-                    <span className="block font-mono text-slate-500 tabular-nums">
-                      {done}/{days.length}
-                    </span>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
+          )}
         </div>
 
-        {/* Random Concept Check Panel */}
-        {currentConcept && (
-          <div className="lg:col-span-7 rounded-lg border border-slate-800 bg-slate-900 p-5 flex flex-col justify-between gap-3">
-            <div>
-              <div className="flex flex-wrap items-center justify-between gap-2 mb-2.5">
-                <div className="flex items-center gap-2 text-xs">
-                  <span className="font-semibold text-amber-400">隨機概念抽問</span>
-                  <span className="text-slate-600">·</span>
-                  <span className="text-sky-400 font-medium">{currentConcept.moduleName}</span>
-                </div>
-
-                <button
-                  onClick={handleNextConcept}
-                  className="flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium bg-slate-950 border border-slate-800 text-slate-300 hover:text-sky-400 hover:border-slate-700 transition-colors cursor-pointer"
-                >
-                  <RotateCcw className="h-3 w-3" />
-                  <span>換一題</span>
-                </button>
-              </div>
-
-              <div className="text-sm font-semibold text-slate-100 leading-relaxed">
-                {currentConcept.question}
-              </div>
-            </div>
-
-            {!showConceptAnswer ? (
-              <div>
-                <button
-                  onClick={() => setShowConceptAnswer(true)}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium bg-slate-950 border border-dashed border-slate-700 text-sky-400 hover:border-sky-500 transition-colors cursor-pointer"
-                >
-                  <HelpCircle className="h-3.5 w-3.5" />
-                  <span>揭曉概念解答</span>
-                </button>
-              </div>
-            ) : (
-              <div className="rounded-md bg-slate-950 border border-emerald-500/30 p-3.5 text-xs leading-relaxed space-y-1.5">
-                <div className="flex items-center justify-between">
-                  <span className="font-semibold text-emerald-400 flex items-center gap-1">
-                    <CheckCircle2 className="h-3.5 w-3.5" /> 重點解析
-                  </span>
-                  <button
-                    onClick={() => setShowConceptAnswer(false)}
-                    className="text-[11px] text-slate-400 hover:text-slate-200 cursor-pointer"
-                  >
-                    收合
-                  </button>
-                </div>
-                <div
-                  className="text-slate-300"
-                  dangerouslySetInnerHTML={{ __html: currentConcept.answer }}
-                />
-              </div>
-            )}
+        <div className="space-y-3">
+          <div className="h-2 w-full rounded-full bg-slate-950 border border-slate-800 overflow-hidden">
+            <div
+              className="h-full bg-sky-500 transition-all duration-300"
+              style={{ width: `${progressPct}%` }}
+            />
           </div>
-        )}
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-1 text-xs text-slate-400">
+            {STAGES.map(stage => {
+              const days = SCHEDULE_DATA.filter(
+                d => d.day >= stage.startDay && d.day <= stage.endDay
+              );
+              const done = days.filter(d => !!checkedDays[d.day]).length;
+              return (
+                <div key={stage.name} className="flex items-center justify-between sm:block rounded-md border border-slate-800/80 bg-slate-950/50 px-3 py-2">
+                  <span className="text-slate-300 font-medium">{stage.name}</span>
+                  <span className="sm:block sm:mt-0.5 font-mono text-slate-400 tabular-nums">
+                    {done} / {days.length} 天
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+        </div>
       </div>
 
       {/* Table Controls */}
