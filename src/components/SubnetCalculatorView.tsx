@@ -10,6 +10,7 @@ import {
   bin8
 } from '../utils/quizUtils';
 import { CheckCircle2, XCircle, RotateCcw, ArrowRight } from 'lucide-react';
+import { SafeRichText } from './SafeRichText';
 
 export const SubnetCalculatorView: React.FC = () => {
   const [ipInput, setIpInput] = useState<string>('192.168.1.77');
@@ -388,9 +389,9 @@ export const SubnetCalculatorView: React.FC = () => {
                   </button>
                 </div>
 
-                <div
+                <SafeRichText
                   className="rounded-md bg-slate-900 border border-slate-800 p-3 text-xs leading-relaxed text-slate-300"
-                  dangerouslySetInnerHTML={{ __html: currentQ.explain }}
+                  text={currentQ.explain}
                 />
               </div>
             )}

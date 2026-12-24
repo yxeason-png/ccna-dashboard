@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { COMPARE_MODULES } from '../data/compareData';
 import { Search, ChevronDown, X } from 'lucide-react';
+import { SafeRichText } from './SafeRichText';
 
 interface CompareTableViewProps {
   initialKeyword?: string;
@@ -180,8 +181,9 @@ export const CompareTableView: React.FC<CompareTableViewProps> = ({ initialKeywo
                                   className={`py-2.5 px-4 align-top leading-relaxed ${
                                     cIdx === 0 ? 'font-semibold text-slate-200 w-36 shrink-0' : ''
                                   }`}
-                                  dangerouslySetInnerHTML={{ __html: cell }}
-                                />
+                                >
+                                  <SafeRichText as="span" text={cell} />
+                                </td>
                               ))}
                             </tr>
                           ))}

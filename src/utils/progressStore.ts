@@ -17,7 +17,19 @@ const MAX_HISTORY_ENTRIES = 30;
 export function loadMastery(): QuestionMasteryStore {
   try {
     const raw = localStorage.getItem(MASTERY_KEY);
-    return raw ? JSON.parse(raw) : {};
+    if (!raw) return {};
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      return {};
+    }
+    const clean: QuestionMasteryStore = {};
+    for (const [k, v] of Object.entries(parsed as Record<string, unknown>)) {
+      if (k === '__proto__' || k === 'constructor' || k === 'prototype') continue;
+      if (v && typeof v === 'object' && !Array.isArray(v)) {
+        clean[k] = v as QuestionMasteryStore[string];
+      }
+    }
+    return clean;
   } catch (e) {
     console.warn('Failed to load question mastery', e);
     return {};

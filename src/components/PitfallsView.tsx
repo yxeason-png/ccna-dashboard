@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { PITFALL_MODULES } from '../data/pitfallsData';
 import { Search, ChevronDown, X } from 'lucide-react';
+import { SafeRichText } from './SafeRichText';
 
 interface PitfallsViewProps {
   initialKeyword?: string;
@@ -174,9 +175,9 @@ export const PitfallsView: React.FC<PitfallsViewProps> = ({ initialKeyword = '' 
                           <div className="text-[11px] font-semibold text-emerald-400">
                             正確判斷邏輯
                           </div>
-                          <div
+                          <SafeRichText
                             className="text-slate-200 leading-relaxed"
-                            dangerouslySetInnerHTML={{ __html: pit.solution }}
+                            text={pit.solution}
                           />
                         </div>
                       </div>

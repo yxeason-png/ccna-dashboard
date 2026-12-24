@@ -229,7 +229,19 @@ const WB_KEY = 'ccna-wrongbook';
 export function loadWB(): WrongBookStore {
   try {
     const raw = localStorage.getItem(WB_KEY);
-    return raw ? JSON.parse(raw) : {};
+    if (!raw) return {};
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      return {};
+    }
+    const clean: WrongBookStore = {};
+    for (const [k, v] of Object.entries(parsed as Record<string, unknown>)) {
+      if (k === '__proto__' || k === 'constructor' || k === 'prototype') continue;
+      if (v && typeof v === 'object' && !Array.isArray(v)) {
+        clean[k] = v as WrongBookStore[string];
+      }
+    }
+    return clean;
   } catch (e) {
     console.warn('LocalStorage 讀取失敗', e);
     return {};

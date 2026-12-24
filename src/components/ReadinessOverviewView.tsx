@@ -21,6 +21,7 @@ import {
   ChevronDown,
   Trash2
 } from 'lucide-react';
+import { SafeRichText } from './SafeRichText';
 
 interface ReadinessOverviewViewProps {
   allQuestions: Question[];
@@ -254,9 +255,9 @@ export const ReadinessOverviewView: React.FC<ReadinessOverviewViewProps> = ({
                   收合
                 </button>
               </div>
-              <div
+              <SafeRichText
                 className="text-slate-300"
-                dangerouslySetInnerHTML={{ __html: currentConcept.answer }}
+                text={currentConcept.answer}
               />
             </div>
           )}

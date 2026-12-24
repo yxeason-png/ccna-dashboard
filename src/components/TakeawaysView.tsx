@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { TAKEAWAYS_DATA } from '../data/takeawaysData';
 import { RotateCcw, Search, X } from 'lucide-react';
+import { SafeRichText } from './SafeRichText';
 
 interface TakeawaysViewProps {
   initialKeyword?: string;
@@ -231,9 +232,9 @@ export const TakeawaysView: React.FC<TakeawaysViewProps> = ({ initialKeyword = '
                               <span>CARD #{String(origIdx + 1).padStart(2, '0')}</span>
                               <span>速記解答</span>
                             </div>
-                            <div
+                            <SafeRichText
                               className="text-xs leading-relaxed text-slate-200"
-                              dangerouslySetInnerHTML={{ __html: card.answer }}
+                              text={card.answer}
                             />
                           </div>
                           <div className="text-[11px] text-emerald-400/80 pt-3 mt-4 border-t border-emerald-500/20">
