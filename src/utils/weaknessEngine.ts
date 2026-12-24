@@ -28,7 +28,7 @@ export function matchesToken(text: string, token: string): boolean {
 }
 
 /**
- * High-precision CCNA 200-301 atomic keyword rules mapped directly to searchable study terms.
+ * High-precision CCNA 200-301 v1.1 atomic keyword rules mapped directly to searchable study terms.
  */
 export const PRECISION_KEYWORD_RULES: PrecisionKeywordRule[] = [
   // ── Module 0: Network Fundamentals ──

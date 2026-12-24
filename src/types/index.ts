@@ -82,3 +82,63 @@ export interface ExamResult {
   flaggedSet: number[];
   date: string;
 }
+
+export interface QuestionMasteryRecord {
+  m: number;
+  attempts: number;
+  correctCount: number;
+  lastCorrect: boolean;
+  lastAnsweredAt: string;
+}
+
+export type QuestionMasteryStore = Record<string, QuestionMasteryRecord>;
+
+export type QuizHistorySource = 'exam' | 'quiz';
+
+export interface QuizHistoryEntry {
+  id: string;
+  source: QuizHistorySource;
+  title: string;
+  strategy?: ExamStrategy;
+  examStyle?: ExamStyle;
+  moduleId?: number;
+  keyword?: string;
+  quizMode?: string | number;
+  answeredCount: number;
+  totalQuestions: number;
+  correctCount: number;
+  accuracy: number;
+  score?: number;
+  isPass?: boolean;
+  timeSpentSeconds?: number;
+  moduleStats: Record<number, { total: number; correct: number }>;
+  startedAt: string;
+  updatedAt: string;
+}
+
+export interface DomainMasterySummary {
+  id: number;
+  name: string;
+  ciscoCode: string;
+  weight: number;
+  description: string;
+  totalQuestions: number;
+  attemptedCount: number;
+  masteredCount: number;
+  coveragePct: number;
+  accuracyPct: number | null;
+  masteryPct: number;
+  unresolvedWrongCount: number;
+}
+
+export interface OverallReadinessSummary {
+  weightedMasteryPct: number;
+  totalQuestions: number;
+  totalAttempted: number;
+  totalMastered: number;
+  overallCoveragePct: number;
+  overallAccuracyPct: number | null;
+  unresolvedWrongCount: number;
+  domains: DomainMasterySummary[];
+}
+

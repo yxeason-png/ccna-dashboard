@@ -10,6 +10,7 @@ import {
   resolveWrong
 } from '../utils/quizUtils';
 import { PRECISION_KEYWORD_RULES, questionMatchesKeyword } from '../utils/weaknessEngine';
+import { recordQuestionAttempt, upsertQuizHistory } from '../utils/progressStore';
 import {
   Clock,
   Flag,
@@ -74,6 +75,15 @@ export const ExamSimulator: React.FC<ExamSimulatorProps> = ({
   const [isPaused, setIsPaused] = useState<boolean>(false);
   const [timeSpentSeconds, setTimeSpentSeconds] = useState<number>(0);
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const sessionMetaRef = useRef<{
+    id: string;
+    title: string;
+    strategy: ExamConfig['strategy'];
+    examStyle: ExamConfig['style'];
+    moduleId?: number;
+    keyword?: string;
+    startedAt: string;
+  } | null>(null);
 
   // Confirmation modal
   const [showSubmitModal, setShowSubmitModal] = useState<boolean>(false);
@@ -170,6 +180,27 @@ export const ExamSimulator: React.FC<ExamSimulatorProps> = ({
       return;
     }
 
+    const examTitle =
+      strategy === 'weighted'
+        ? `官方考綱權重模擬 (${drawn.length} 題)`
+        : strategy === 'uniform'
+        ? `全考綱範圍隨機抽考 (${drawn.length} 題)`
+        : strategy === 'weakness'
+        ? `錯題弱點優先衝刺 (${drawn.length} 題)`
+        : strategy === 'keyword'
+        ? `關鍵字專項：${activeKeywordRule ? activeKeywordRule.keyword : targetKeyword.trim()}`
+        : `指定模組：${MODULE_META.find(m => m.id === selectedModule)?.name || `Module ${selectedModule + 1}`}`;
+
+    sessionMetaRef.current = {
+      id: `exam-${Date.now()}`,
+      title: examTitle,
+      strategy,
+      examStyle,
+      moduleId: strategy === 'module' ? selectedModule : undefined,
+      keyword: strategy === 'keyword' ? targetKeyword.trim() : undefined,
+      startedAt: new Date().toISOString()
+    };
+
     setLaunchError('');
     setExamQuestions(drawn);
     setCurrentIndex(0);
@@ -202,6 +233,7 @@ export const ExamSimulator: React.FC<ExamSimulatorProps> = ({
       if (examStyle === 'practice') {
         setPracticeSubmitted(prev => ({ ...prev, [currentIndex]: true }));
         const isCorrect = optIdx === currentQ.a;
+        recordQuestionAttempt(currentQ, isCorrect);
         if (isCorrect) {
           resolveWrong(currentQ.raw);
         } else {
@@ -239,6 +271,7 @@ export const ExamSimulator: React.FC<ExamSimulatorProps> = ({
       correctSorted.length === userSorted.length &&
       correctSorted.every((v, i) => v === userSorted[i]);
 
+    recordQuestionAttempt(currentQ, isCorrect);
     if (isCorrect) {
       resolveWrong(currentQ.raw);
     } else {
@@ -300,18 +333,46 @@ export const ExamSimulator: React.FC<ExamSimulatorProps> = ({
         }
       }
 
+      if (examStyle === 'simulation' || !practiceSubmitted[idx]) {
+        if (examStyle === 'simulation' || picks.length > 0) {
+          recordQuestionAttempt(q, isCorrect);
+        }
+      }
+
       if (moduleStats[q.m]) {
         moduleStats[q.m].total++;
         if (isCorrect) moduleStats[q.m].correct++;
       }
     });
 
-    onUpdateWrongbook();
-
     const total = examQuestions.length;
     const pct = total > 0 ? correctCount / total : 0;
     const score = Math.round(300 + 700 * pct);
     const isPass = score >= 825;
+
+    const meta = sessionMetaRef.current;
+    const nowIso = new Date().toISOString();
+    upsertQuizHistory({
+      id: meta?.id || `exam-${Date.now()}`,
+      source: 'exam',
+      title: meta?.title || `隨機抽考模擬 (${total} 題)`,
+      strategy: meta?.strategy || strategy,
+      examStyle: meta?.examStyle || examStyle,
+      moduleId: meta?.moduleId,
+      keyword: meta?.keyword,
+      answeredCount: total,
+      totalQuestions: total,
+      correctCount,
+      accuracy: Math.round(pct * 100),
+      score,
+      isPass,
+      timeSpentSeconds,
+      moduleStats,
+      startedAt: meta?.startedAt || nowIso,
+      updatedAt: nowIso
+    });
+
+    onUpdateWrongbook();
 
     const result: ExamResult = {
       totalQuestions: total,
@@ -354,6 +415,14 @@ export const ExamSimulator: React.FC<ExamSimulatorProps> = ({
     });
 
     if (!wrongQs.length) return;
+
+    sessionMetaRef.current = {
+      id: `exam-${Date.now()}`,
+      title: `本次錯題重測 (${wrongQs.length} 題)`,
+      strategy: 'weakness',
+      examStyle,
+      startedAt: new Date().toISOString()
+    };
 
     setExamQuestions(wrongQs);
     setCurrentIndex(0);
@@ -399,7 +468,7 @@ export const ExamSimulator: React.FC<ExamSimulatorProps> = ({
           <div className="p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-800">
             <div>
               <div className="text-xs text-slate-400">
-                CCNA 200-301 模擬測驗結算 · 及格門檻 825 / 1000
+                CCNA 200-301 v1.1 知識點模擬測驗結算 · 及格門檻(非官方) 825 / 1000
               </div>
               <div className="mt-2 flex items-baseline gap-3">
                 <span
@@ -1063,10 +1132,10 @@ export const ExamSimulator: React.FC<ExamSimulatorProps> = ({
       {/* Editorial Page Header */}
       <div className="pb-5 border-b border-slate-800">
         <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-100">
-          隨機抽考題模擬
+          隨機知識點抽考題
         </h1>
         <p className="mt-1.5 text-xs sm:text-sm text-slate-400 max-w-3xl leading-relaxed">
-          依 Cisco CCNA 200-301 官方考綱比例、錯題弱點或特定技術關鍵字組卷，支援雙層洗牌、倒數計時與考後 1000 分制逐題覆盤。此單元為知識點檢測，考前仍建議搭配考古題練習。
+          依 Cisco CCNA 200-301 v1.1 官方考綱比例、知識點測驗錯題弱點或特定技術關鍵字組卷，支援選項洗牌、倒數計時與考後 1000 分制逐題覆盤。強烈建議搭配考古題練習。
         </p>
       </div>
 
@@ -1153,10 +1222,10 @@ export const ExamSimulator: React.FC<ExamSimulatorProps> = ({
                 }`}
               >
                 <div className={`font-semibold text-sm ${strategy === 'uniform' ? 'text-sky-400' : 'text-slate-200'}`}>
-                  全題庫無偏隨機洗牌
+                  全考綱範圍隨機洗牌
                 </div>
                 <div className="text-xs text-slate-400 mt-1 leading-relaxed">
-                  全題庫均勻混洗隨機抽題，不限領域分佈，快速掃描知識盲區。
+                  全考綱範圍隨機抽題，不限領域分佈，快速掃描知識盲區。
                 </div>
               </button>
 
@@ -1177,7 +1246,7 @@ export const ExamSimulator: React.FC<ExamSimulatorProps> = ({
                   )}
                 </div>
                 <div className="text-xs text-slate-400 mt-1 leading-relaxed">
-                  優先抽取錯題本中尚未攻克的題目，不足額時再由全題庫隨機補足。
+                  優先抽取測驗錯題本中尚未攻克的題目，不足額時再由全考綱範圍隨機補足。
                 </div>
               </button>
 
@@ -1255,7 +1324,7 @@ export const ExamSimulator: React.FC<ExamSimulatorProps> = ({
                   </label>
                   {targetKeyword.trim() && (
                     <span className="text-xs font-mono text-slate-400">
-                      題庫命中：
+                      考綱範圍命中：
                       <strong className={matchedKeywordCount > 0 ? 'text-sky-400' : 'text-rose-400'}>
                         {matchedKeywordCount}
                       </strong>{' '}
@@ -1325,7 +1394,7 @@ export const ExamSimulator: React.FC<ExamSimulatorProps> = ({
                 }`}
               >
                 <div className={`font-semibold text-sm ${examStyle === 'simulation' ? 'text-sky-400' : 'text-slate-200'}`}>
-                  全真考場模式 (Strict Simulation)
+                  考場模式 (Strict Simulation)
                 </div>
                 <div className="text-xs text-slate-400 mt-1 leading-relaxed">
                   作答過程不揭露答案，支援標記複查與跳題，交卷後統一產出 1000 分成績單。
@@ -1396,7 +1465,7 @@ export const ExamSimulator: React.FC<ExamSimulatorProps> = ({
                   {strategy === 'weighted'
                     ? '考綱比例加權'
                     : strategy === 'uniform'
-                    ? '全題庫無偏隨機'
+                    ? '全考綱範圍隨機抽題'
                     : strategy === 'weakness'
                     ? '錯題弱點優先'
                     : strategy === 'keyword'
@@ -1426,7 +1495,7 @@ export const ExamSimulator: React.FC<ExamSimulatorProps> = ({
 
               <div className="flex items-center justify-between">
                 <dt className="text-slate-400">洗牌機制</dt>
-                <dd className="font-medium text-slate-200">題序與選項雙層洗牌</dd>
+                <dd className="font-medium text-slate-200">題序與選項洗牌</dd>
               </div>
             </dl>
 
@@ -1449,7 +1518,7 @@ export const ExamSimulator: React.FC<ExamSimulatorProps> = ({
               <HelpCircle className="h-3.5 w-3.5 text-sky-400" />
               <span>考場配速建議</span>
             </div>
-            CCNA 200-301 真實考試約 70 至 90 題（限時 120 分鐘，非英語母語可自動加時 30 分鐘）。平時建議每日以 20 題維持題感，考前一週改為 50 題以上計時模擬並集中重練錯題。
+            CCNA 200-301 v1.1 真實考試約 70 至 90 題（限時 120 分鐘，非英語母語可自動加時 30 分鐘）。平時建議每日以 20 題維持題感，考前一週集中重練考古題錯題。
           </div>
         </div>
       </div>

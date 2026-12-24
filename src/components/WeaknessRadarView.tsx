@@ -10,6 +10,7 @@ interface WeaknessRadarViewProps {
   allQuestions: Question[];
   wrongbook: WrongBookStore;
   onGoToTab: (tab: ActiveTab, keyword: string) => void;
+  onGoToOverview: () => void;
   onStartExamWithStrategy: (
     strategy: 'weakness' | 'module' | 'keyword',
     moduleId?: number,
@@ -21,12 +22,13 @@ export const WeaknessRadarView: React.FC<WeaknessRadarViewProps> = ({
   allQuestions,
   wrongbook,
   onGoToTab,
+  onGoToOverview,
   onStartExamWithStrategy
 }) => {
   const [keywordScope, setKeywordScope] = useState<'unresolved' | 'all'>('unresolved');
   const [keywordFilter, setKeywordFilter] = useState<string>('');
   const [expandedKeywordIds, setExpandedKeywordIds] = useState<Set<string>>(new Set());
-  const [showOnlyErrorDomains, setShowOnlyErrorDomains] = useState<boolean>(false);
+  const [showOnlyErrorDomains, setShowOnlyErrorDomains] = useState<boolean>(true);
 
   const toggleExpand = (id: string) => {
     setExpandedKeywordIds(prev => {
@@ -103,18 +105,10 @@ export const WeaknessRadarView: React.FC<WeaknessRadarViewProps> = ({
   const activeKeywordsCount = allKeywordEntries.filter(k => k.unresolved > 0).length;
   const affectedDomainsCount = conceptRows.filter(c => c.unresolved > 0).length;
 
-  const weakestModule = useMemo(() => {
-    const modCount: Record<number, number> = {};
-    Object.values(wrongbook).forEach(item => {
-      if (!item.resolved) {
-        modCount[item.m] = (modCount[item.m] || 0) + (item.count || 1);
-      }
-    });
-    const sorted = Object.entries(modCount).sort((a, b) => b[1] - a[1]);
-    if (sorted.length === 0) return null;
-    const modId = Number(sorted[0][0]);
-    return MODULE_META[modId]?.name || `Module ${modId + 1}`;
-  }, [wrongbook]);
+  const topUnresolvedKeyword = useMemo(() => {
+    const unresolved = allKeywordEntries.filter(k => k.unresolved > 0);
+    return unresolved.length > 0 ? unresolved[0] : null;
+  }, [allKeywordEntries]);
 
   const maxSeverity = Math.max(1, ...allKeywordEntries.map(k => k.severity));
   const maxConceptWrongs = Math.max(1, ...conceptRows.map(c => c.totalWrongs));
@@ -132,25 +126,35 @@ export const WeaknessRadarView: React.FC<WeaknessRadarViewProps> = ({
             弱點考點與關鍵字診斷
           </h1>
           <p className="mt-1 text-xs text-slate-400">
-            依據作答與錯題紀錄自動拆解至特定技術關鍵字，直接對應翻卡、對照表、IOS 指令、陷阱與專項抽題。
+            聚焦失分明細與特定技術關鍵字補強，一鍵對應翻卡、對照表、IOS 指令、陷阱與專項抽考。
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={() => onStartExamWithStrategy('weakness')}
-          disabled={totalUnresolved === 0}
-          className={`px-4 py-2 rounded-md text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
-            totalUnresolved > 0
-              ? 'bg-sky-600 text-white hover:bg-sky-500 cursor-pointer'
-              : 'border border-slate-800 bg-slate-900 text-slate-500 cursor-not-allowed'
-          }`}
-        >
-          發起弱點優先抽題考 ({totalUnresolved})
-        </button>
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <button
+            type="button"
+            onClick={onGoToOverview}
+            className="px-3 py-2 rounded-md border border-slate-800 bg-slate-900 text-xs font-medium text-slate-300 hover:text-slate-100 hover:border-slate-700 transition-colors cursor-pointer whitespace-nowrap"
+          >
+            檢視 6 大領域總覽
+          </button>
+
+          <button
+            type="button"
+            onClick={() => onStartExamWithStrategy('weakness')}
+            disabled={totalUnresolved === 0}
+            className={`px-4 py-2 rounded-md text-xs font-semibold transition-colors whitespace-nowrap ${
+              totalUnresolved > 0
+                ? 'bg-sky-600 text-white hover:bg-sky-500 cursor-pointer'
+                : 'border border-slate-800 bg-slate-900 text-slate-500 cursor-not-allowed'
+            }`}
+          >
+            發起弱點優先抽題考 ({totalUnresolved})
+          </button>
+        </div>
       </div>
 
-      {/* Unified KPI Strip */}
+      {/* Unified KPI Strip (Micro-level diagnostic focus; macro 6-domain readiness lives in Overview) */}
       <div className="grid grid-cols-2 lg:grid-cols-4 rounded-lg border border-slate-800 bg-slate-900 divide-y lg:divide-y-0 lg:divide-x divide-slate-800">
         <div className="p-4">
           <div className="text-xs text-slate-400">待克服錯題</div>
@@ -172,15 +176,20 @@ export const WeaknessRadarView: React.FC<WeaknessRadarViewProps> = ({
           <div className="text-xs text-slate-400">受影響考綱次領域</div>
           <div className="mt-1 font-mono text-2xl font-bold tabular-nums text-amber-400">
             {affectedDomainsCount}
-            <span className="ml-1.5 text-xs font-normal text-slate-500">/ {CCNA_TAXONOMY.length} 領域</span>
+            <span className="ml-1.5 text-xs font-normal text-slate-500">/ {CCNA_TAXONOMY.length} 次領域</span>
           </div>
         </div>
 
         <div className="p-4">
-          <div className="text-xs text-slate-400">最高風險模組</div>
+          <div className="text-xs text-slate-400">最急需補強關鍵字</div>
           <div className="mt-1 text-sm font-semibold text-slate-100 truncate pt-1">
-            {weakestModule || '目前無待克服弱點'}
+            {topUnresolvedKeyword ? topUnresolvedKeyword.keyword : '目前無待克服弱點'}
           </div>
+          {topUnresolvedKeyword && (
+            <div className="mt-0.5 font-mono text-[11px] text-rose-400 tabular-nums">
+              待克服 {topUnresolvedKeyword.unresolved} 題 · 累計錯 {topUnresolvedKeyword.totalWrongs} 次
+            </div>
+          )}
         </div>
       </div>
 
@@ -353,7 +362,9 @@ export const WeaknessRadarView: React.FC<WeaknessRadarViewProps> = ({
                   {/* Remediation Advice */}
                   {guide && (
                     <p className="text-xs text-slate-400 leading-relaxed">
-                      <span className="text-slate-300 font-medium">{guide.day}：</span>
+                      <span className="text-slate-300 font-medium">
+                        考綱 {entry.conceptName.split(' ')[0]} 補強要點：
+                      </span>
                       {guide.summary}
                     </p>
                   )}

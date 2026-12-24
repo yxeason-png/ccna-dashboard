@@ -10,7 +10,7 @@ export const ExamGuideView: React.FC = () => {
           考前 48 小時終極指南
         </h1>
         <p className="mt-1 text-xs text-slate-400">
-          CCNA 200-301 考場應試配速、Lab 排查 SOP 與官方六大領域自我驗收清單
+          CCNA 200-301 v1.1 考場應試配速、Lab 排查 SOP 與官方六大領域自我驗收清單
         </p>
       </div>
 
@@ -100,7 +100,7 @@ export const ExamGuideView: React.FC = () => {
         <div className="px-5 py-3.5 border-b border-slate-800 flex items-center gap-2">
           <ShieldCheck className="h-4 w-4 text-sky-400" />
           <h2 className="text-sm font-semibold text-slate-100">
-            CCNA 200-301 官方 6 大領域自我驗收矩陣
+            CCNA 200-301 v1.1 官方 6 大領域自我驗收矩陣
           </h2>
         </div>
 

@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Question, RuntimeQuestion, WrongBookStore } from '../types';
 import { MODULE_META } from '../data/ccnaData';
 import {
@@ -10,6 +10,7 @@ import {
   resolveWrong,
   getUnresolvedWrongQuizList
 } from '../utils/quizUtils';
+import { recordQuestionAttempt, upsertQuizHistory } from '../utils/progressStore';
 import { CheckCircle2, XCircle, RotateCcw } from 'lucide-react';
 
 interface QuizDrillProps {
@@ -30,9 +31,78 @@ export const QuizDrill: React.FC<QuizDrillProps> = ({
   const [userPicks, setUserPicks] = useState<Record<number, number[]>>({});
   const [submittedCards, setSubmittedCards] = useState<Record<number, boolean>>({});
   const [multiDraftPicks, setMultiDraftPicks] = useState<Record<number, number[]>>({});
+  const sessionRef = useRef<{ id: string; startedAt: string; mode: string | number }>({
+    id: `quiz-${Date.now()}`,
+    startedAt: new Date().toISOString(),
+    mode: initialMode
+  });
 
   const unresolvedCount = getUnresolvedWrongQuizList(allQuestions).length;
   void wrongbook;
+
+  const getModeTitle = (mode: string | number) => {
+    if (mode === 'all') return '全考綱範圍隨機練習';
+    if (mode === 'wrongbook') return '錯題專項重練';
+    const mod = MODULE_META.find(m => m.id === mode);
+    return mod ? `${mod.name} 分章練習` : '模組分章練習';
+  };
+
+  const syncSessionHistory = (
+    questions: RuntimeQuestion[],
+    nextSubmitted: Record<number, boolean>,
+    nextPicks: Record<number, number[]>,
+    mode: string | number
+  ) => {
+    let answered = 0;
+    let correct = 0;
+    const moduleStats: Record<number, { total: number; correct: number }> = {
+      0: { total: 0, correct: 0 },
+      1: { total: 0, correct: 0 },
+      2: { total: 0, correct: 0 },
+      3: { total: 0, correct: 0 },
+      4: { total: 0, correct: 0 },
+      5: { total: 0, correct: 0 }
+    };
+
+    questions.forEach((item, idx) => {
+      if (!nextSubmitted[idx]) return;
+      answered++;
+      const picks = nextPicks[idx] || [];
+      let isOk = false;
+      if (item.isMulti) {
+        const correctPicks = (item.a as number[]).slice().sort((a, b) => a - b);
+        const userSorted = picks.slice().sort((a, b) => a - b);
+        isOk =
+          correctPicks.length === userSorted.length &&
+          correctPicks.every((v, i) => v === userSorted[i]);
+      } else {
+        isOk = picks.length === 1 && picks[0] === item.a;
+      }
+
+      if (isOk) correct++;
+      if (moduleStats[item.m]) {
+        moduleStats[item.m].total++;
+        if (isOk) moduleStats[item.m].correct++;
+      }
+    });
+
+    if (answered === 0) return;
+
+    upsertQuizHistory({
+      id: sessionRef.current.id,
+      source: 'quiz',
+      title: getModeTitle(mode),
+      quizMode: mode,
+      moduleId: typeof mode === 'number' ? mode : undefined,
+      answeredCount: answered,
+      totalQuestions: questions.length,
+      correctCount: correct,
+      accuracy: Math.round((correct / answered) * 100),
+      moduleStats,
+      startedAt: sessionRef.current.startedAt,
+      updatedAt: new Date().toISOString()
+    });
+  };
 
   const initQuiz = (mode: string | number) => {
     setFilterMode(mode);
@@ -49,6 +119,12 @@ export const QuizDrill: React.FC<QuizDrillProps> = ({
     const shuffled = shuffleArray(pool);
     const prepared = shuffled.map(prepareRuntimeQuestion);
 
+    sessionRef.current = {
+      id: `quiz-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      startedAt: new Date().toISOString(),
+      mode
+    };
+
     setRuntimeQuestions(prepared);
     setUserPicks({});
     setSubmittedCards({});
@@ -56,23 +132,27 @@ export const QuizDrill: React.FC<QuizDrillProps> = ({
   };
 
   useEffect(() => {
-    initQuiz(filterMode);
-  }, []);
+    initQuiz(initialMode);
+  }, [initialMode]);
 
   const handleSelectSingle = (qIdx: number, optIdx: number) => {
     if (submittedCards[qIdx]) return;
     const q = runtimeQuestions[qIdx];
     if (!q) return;
 
-    setUserPicks(prev => ({ ...prev, [qIdx]: [optIdx] }));
-    setSubmittedCards(prev => ({ ...prev, [qIdx]: true }));
+    const nextPicks = { ...userPicks, [qIdx]: [optIdx] };
+    const nextSubmitted = { ...submittedCards, [qIdx]: true };
+    setUserPicks(nextPicks);
+    setSubmittedCards(nextSubmitted);
 
     const isCorrect = optIdx === q.a;
+    recordQuestionAttempt(q, isCorrect);
     if (isCorrect) {
       resolveWrong(q.raw);
     } else {
       recordWrong(q, optIdx);
     }
+    syncSessionHistory(runtimeQuestions, nextSubmitted, nextPicks, filterMode);
     onUpdateWrongbook();
   };
 
@@ -102,8 +182,10 @@ export const QuizDrill: React.FC<QuizDrillProps> = ({
     const draft = multiDraftPicks[qIdx] || [];
     if (!q || draft.length !== q.requiredCount) return;
 
-    setUserPicks(prev => ({ ...prev, [qIdx]: draft }));
-    setSubmittedCards(prev => ({ ...prev, [qIdx]: true }));
+    const nextPicks = { ...userPicks, [qIdx]: draft };
+    const nextSubmitted = { ...submittedCards, [qIdx]: true };
+    setUserPicks(nextPicks);
+    setSubmittedCards(nextSubmitted);
 
     const correctSorted = (q.a as number[]).slice().sort((a, b) => a - b);
     const userSorted = draft.slice().sort((a, b) => a - b);
@@ -111,11 +193,13 @@ export const QuizDrill: React.FC<QuizDrillProps> = ({
       correctSorted.length === userSorted.length &&
       correctSorted.every((v, i) => v === userSorted[i]);
 
+    recordQuestionAttempt(q, isCorrect);
     if (isCorrect) {
       resolveWrong(q.raw);
     } else {
       recordWrong(q, draft);
     }
+    syncSessionHistory(runtimeQuestions, nextSubmitted, nextPicks, filterMode);
     onUpdateWrongbook();
   };
 
@@ -151,10 +235,10 @@ export const QuizDrill: React.FC<QuizDrillProps> = ({
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
           <div>
             <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-100">
-              題庫分章練習
+              知識點測驗
             </h1>
             <p className="mt-1 text-xs text-slate-400">
-              依官方考綱模組即時作答與對照詳解，答錯自動記錄至錯題本
+              官方考綱模組知識點測驗(非考古題庫)，提供即時作答與對照詳解，答錯自動記錄至錯題本
             </p>
           </div>
 
@@ -176,7 +260,7 @@ export const QuizDrill: React.FC<QuizDrillProps> = ({
                 : 'border-slate-800 bg-slate-900 text-slate-400 hover:text-slate-200'
             }`}
           >
-            全題庫 ({allQuestions.length})
+            全考綱範圍 ({allQuestions.length})
           </button>
 
           {MODULE_META.map(m => (
@@ -212,7 +296,7 @@ export const QuizDrill: React.FC<QuizDrillProps> = ({
       {/* Unified KPI Strip */}
       <div className="grid grid-cols-2 sm:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-slate-800 rounded-lg border border-slate-800 bg-slate-900">
         <div className="p-4">
-          <div className="text-xs text-slate-400">題庫總數</div>
+          <div className="text-xs text-slate-400">知識點測驗題總數</div>
           <div className="mt-1 text-xl font-bold font-mono text-slate-100 tabular-nums">
             {runtimeQuestions.length}
           </div>
@@ -248,13 +332,13 @@ export const QuizDrill: React.FC<QuizDrillProps> = ({
             目前沒有待攻克的錯題
           </h3>
           <p className="text-xs text-slate-400 max-w-md mx-auto mb-4">
-            所有錯題都已答對克服，可切回全題庫練習或進行模擬抽考。
+            所有錯題都已答對克服，可切回全考綱範圍練習或進行模擬抽考。
           </p>
           <button
             onClick={() => initQuiz('all')}
             className="px-4 py-2 rounded-md bg-sky-600 text-xs font-medium text-white hover:bg-sky-500 cursor-pointer"
           >
-            切回全題庫練習
+            切回全考綱範圍練習
           </button>
         </div>
       )}

@@ -2,7 +2,7 @@ export interface ModuleMeta {
   id: number;
   name: string;
   fullName: string;
-  weight: number; // percentage in CCNA 200-301
+  weight: number; // percentage in CCNA 200-301 v1.1
   ciscoCode: string;
   description: string;
 }

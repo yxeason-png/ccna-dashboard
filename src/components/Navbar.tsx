@@ -11,7 +11,7 @@ export type ActiveTab =
   | 'exam'
   | 'quiz'
   | 'wrongbook'
-  | 'schedule'
+  | 'overview'
   | 'takeaways'
   | 'tables'
   | 'labs'
@@ -30,7 +30,7 @@ export const Navbar: React.FC<NavbarProps> = ({ activeTab, setActiveTab, unresol
   const { theme, toggleTheme } = useTheme();
 
   const navItems: { id: ActiveTab; label: string; badge?: number }[] = [
-    { id: 'schedule', label: '30天配速' },
+    { id: 'overview', label: '備考總覽' },
     { id: 'takeaways', label: '翻卡記憶' },
     { id: 'tables', label: '易混淆對照' },
     { id: 'labs', label: 'IOS 指令' },
@@ -49,11 +49,11 @@ export const Navbar: React.FC<NavbarProps> = ({ activeTab, setActiveTab, unresol
         {/* Brand */}
         <button
           type="button"
-          onClick={() => setActiveTab('schedule')}
+          onClick={() => setActiveTab('overview')}
           className="flex items-baseline gap-2 min-w-0 text-left cursor-pointer group"
         >
           <span className="font-mono text-sm font-bold tracking-tight text-sky-400">
-            CCNA 200-301
+            CCNA 200-301 v1.1
           </span>
           <span className="hidden sm:inline text-sm font-semibold text-slate-200 group-hover:text-slate-100 transition-colors truncate">
             考前衝刺工作台
